@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: thunai-companion
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: singapore
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: SARVAM_STT_MODEL
+        value: saaras:v4
+      - key: SARVAM_STT_LANGUAGE
+        value: ta-IN
+      - key: SARVAM_STT_MODE
+        value: codemix
+      - key: SARVAM_STT_MAX_SECONDS
+        value: "15"
+      - key: SARVAM_LLM_MODEL
+        value: sarvam-105b-conversations
+      - key: SARVAM_LLM_API_VERSION
+        value: v1

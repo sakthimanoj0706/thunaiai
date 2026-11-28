@@ -1,0 +1,152 @@
+:root {
+  font-family: 'DM Sans', 'Noto Sans Tamil', 'Nirmala UI', system-ui, sans-serif;
+  color: #1c2d29;
+  background: #f3f7f3;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --green: #146350;
+  --green-dark: #0b4639;
+  --green-soft: #e4f2eb;
+  --ink: #1c2d29;
+  --muted: #52645e;
+  --line: #d4e0d8;
+  --cream: #fffdf8;
+  --red: #a3282a;
+  --amber: #8a5808;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; max-width: 100%; overflow-x: hidden; }
+body { min-width: 320px; min-height: 100vh; background: #f3f7f3; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #e3a83d; outline-offset: 3px; }
+
+.app-shell { width: min(100%, 720px); min-height: 100vh; margin: 0 auto; padding: 16px 16px 32px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 4px 2px 16px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark { width: 46px; height: 46px; border-radius: 15px; background: var(--green); color: white; display: grid; place-items: center; font-family: 'Noto Sans Tamil', sans-serif; font-size: 26px; font-weight: 700; box-shadow: 0 7px 16px #176b5725; }
+.brand strong { display: block; font-size: 20px; letter-spacing: -.3px; }
+.brand span { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.setup-link { border: 1px solid var(--line); background: white; color: #2b4a40; border-radius: 999px; padding: 11px 14px; font-size: 13px; font-weight: 700; min-height: 44px; }
+
+.hero-card, .interaction-card, .safety-card { background: var(--cream); border: 1px solid var(--line); border-radius: 26px; box-shadow: 0 14px 38px #173d2e0b; }
+.hero-card { padding: 23px 18px 20px; overflow: hidden; position: relative; }
+.hero-copy { text-align: center; }
+.eyebrow { display: inline-block; color: #566b62; font-size: 11px; font-weight: 800; letter-spacing: 1.4px; }
+.hero-copy h1 { font-family: 'Noto Sans Tamil', 'DM Sans', sans-serif; margin: 10px 0 7px; font-size: clamp(27px, 7vw, 36px); line-height: 1.35; color: var(--green-dark); }
+.hero-copy p { color: #4c5e58; margin: 0; font-family: 'Noto Sans Tamil', sans-serif; font-size: 18px; line-height: 1.5; }
+
+.mode-strip { display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; margin: 16px 0 10px; color: #3d584e; font-size: 12px; font-weight: 700; text-align: center; }
+.mode-dot { display: inline-block; width: 9px; height: 9px; background: #c18b2d; border-radius: 50%; }
+.mode-dot.dot-ai { background: #16855f; box-shadow: 0 0 0 4px #16855f24; }
+.mode-note { color: #5c6e67; font-weight: 500; }
+
+.status-bar { display: flex; justify-content: center; margin: 6px 0 12px; }
+.status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; border: 1px solid #cfe0d6; background: #eef6f1; color: #194d3d; text-align: center; }
+.status-recording { background: #fdeaea; border-color: #efb8b8; color: #8c1f22; }
+.status-processing, .status-thinking { background: #fff5db; border-color: #ecd49a; color: #704b06; }
+.status-unavailable { background: #f2f4f3; border-color: #d6ded9; color: #495a54; }
+
+.talk-orb { width: 100%; min-height: 36vh; display: grid; place-items: center; border-radius: 25px; background: radial-gradient(circle at 50% 45%, #e6f5ec 0%, #e6f5ec 43%, #f5f8f1 74%); margin: 10px 0 14px; padding: 14px 8px; }
+.talk-button { width: min(88%, 360px); min-height: 32vh; padding: 18px 14px; border: 0; border-radius: 30px; background: var(--green); color: white; box-shadow: 0 18px 34px #0d4b3e35; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; transition: transform .18s ease, background .18s ease; }
+.talk-button:active { transform: scale(.985); }
+.talk-button:disabled { opacity: .72; cursor: wait; }
+.talk-button span:nth-child(2) { font-family: 'Noto Sans Tamil', sans-serif; font-size: clamp(25px, 6.8vw, 34px); font-weight: 700; line-height: 1.25; }
+.talk-button small { font-size: 14px; opacity: .92; line-height: 1.35; }
+.mic-icon { font-size: 48px; line-height: 1; }
+.is-listening .talk-button { background: #a3282a; animation: listeningGlow 1.7s infinite; }
+@keyframes listeningGlow { 0%,100% { box-shadow: 0 0 0 0 #a3282a45; } 50% { box-shadow: 0 0 0 14px #a3282a00; } }
+
+.voice-privacy-inline { margin: 0 0 14px; padding: 9px 12px; border-radius: 12px; background: #eef5f0; color: #365047; font-size: 13px; line-height: 1.5; text-align: center; }
+.inline-link-button { border: 0; background: transparent; color: var(--green-dark); font-weight: 800; text-decoration: underline; padding: 2px 4px; }
+
+.reply-card { display: flex; align-items: flex-start; gap: 12px; background: #f2f7f3; border: 1px solid #dce8df; padding: 15px; border-radius: 18px; }
+.reply-avatar { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: white; background: #2d6f5b; font-family: 'Noto Sans Tamil', sans-serif; font-weight: 700; font-size: 18px; }
+.reply-label { color: #566b62; font-size: 10px; letter-spacing: 1px; font-weight: 800; }
+.reply-card p { margin: 5px 0 0; font-family: 'Noto Sans Tamil', sans-serif; font-size: 20px; line-height: 1.65; color: #1d3c32; overflow-wrap: anywhere; }
+
+.notice { margin: 12px 0 0; border-radius: 13px; background: #fff6df; border: 1px solid #ebd39f; padding: 11px 13px; color: #694809; font-size: 14px; line-height: 1.55; font-weight: 500; }
+.hero-actions { display: grid; gap: 10px; margin-top: 12px; }
+.wide-button { width: 100%; }
+
+.interaction-card { margin-top: 16px; padding: 19px; }
+.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.thinking { color: #496057; font-size: 13px; font-weight: 600; }
+.thinking i { display: inline-block; width: 8px; height: 8px; background: #18815e; border-radius: 50%; margin-right: 6px; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+
+.listening-state { padding: 24px 8px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pulse-ring { width: 86px; height: 86px; display: grid; place-items: center; border-radius: 50%; background: #fde8e8; box-shadow: 0 0 0 10px #fde8e870; font-size: 34px; animation: pulse 1.5s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 19px #fde8e800; transform: scale(1.04); } }
+.listening-state strong { margin-top: 16px; font-size: 20px; color: var(--ink); }
+.listening-state p, .muted { color: var(--muted); font-size: 14px; line-height: 1.6; }
+.listening-controls { justify-content: center; width: 100%; margin-top: 16px; }
+
+.transcript-box { margin-top: 17px; border-radius: 17px; background: #f2f7f3; border: 1px solid #dbe7de; padding: 16px; }
+.transcript-box p { font-family: 'Noto Sans Tamil', sans-serif; font-size: 24px; line-height: 1.6; color: #1b4033; overflow-wrap: anywhere; margin: 10px 0; }
+.transcript-box strong { font-family: 'Noto Sans Tamil', sans-serif; font-size: 20px; }
+
+.question-panel { margin-top: 17px; }
+.question-text { font-family: 'Noto Sans Tamil', sans-serif; font-size: 24px; line-height: 1.65; color: #1c4236; margin: 0 0 14px; overflow-wrap: anywhere; }
+.button-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.button { min-height: 52px; padding: 12px 16px; border-radius: 14px; border: 1px solid transparent; font-weight: 700; font-size: 16px; line-height: 1.3; }
+.button-primary { color: white; background: var(--green); }
+.button-secondary { color: #2b4a40; background: white; border-color: #bfd0c6; }
+.button-yes { flex: 1 1 130px; color: white; background: #156e4b; font-family: 'Noto Sans Tamil', sans-serif; font-size: 24px; }
+.button-no { flex: 1 1 130px; color: #2f433c; background: #edf2ef; border-color: #c8d6cd; font-family: 'Noto Sans Tamil', sans-serif; font-size: 24px; }
+.text-button { border: 0; background: transparent; color: var(--green-dark); font-weight: 700; font-size: 15px; padding: 12px 4px 4px; min-height: 44px; }
+.compact-button { padding: 6px 8px; min-height: 36px; font-size: 13px; }
+
+.fallback-form { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--line); }
+.fallback-form label { display: block; color: #42564e; font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+.fallback-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.fallback-row input, .setup-modal input { flex: 1 1 200px; width: 100%; min-width: 0; border: 1px solid #b8c9be; border-radius: 12px; padding: 13px; font-size: 16px; background: white; color: var(--ink); }
+
+.safety-card { margin-top: 16px; padding: 19px; border-width: 2px; }
+.risk-border-high { border-color: #e2a5a5; background: #fff9f8; }
+.risk-border-possible { border-color: #e4cb90; background: #fffcf4; }
+.risk-border-none { border-color: #d8e4dc; }
+.safety-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.safety-heading h2 { margin: 6px 0 0; font-size: 21px; }
+.risk-badge { display: inline-block; border-radius: 999px; padding: 7px 11px; font-size: 10px; font-weight: 800; letter-spacing: .5px; white-space: nowrap; }
+.risk-high { color: #8f1f21; background: #fbe1e0; }
+.risk-possible { color: #784d06; background: #ffefc2; }
+.risk-none { color: #475b51; background: #e8efe9; }
+.safety-copy { font-family: 'Noto Sans Tamil', sans-serif; font-size: 20px; line-height: 1.7; color: #2b3b35; overflow-wrap: anywhere; }
+.sign-list { background: #f3f5ef; border-radius: 13px; padding: 12px; display: flex; flex-direction: column; gap: 6px; color: #44534a; font-size: 14px; }
+.sign-list strong { color: #273b32; margin-bottom: 2px; }
+.urgent-banner { display: flex; flex-direction: column; background: #fbe1e0; color: #7c1d1f; padding: 13px; border-radius: 13px; margin: 12px 0; gap: 4px; font-size: 15px; }
+.action-stack { display: grid; gap: 10px; margin-top: 15px; }
+.action-stack .button { text-decoration: none; text-align: center; display: flex; align-items: center; justify-content: center; }
+.button-danger { background: var(--red); color: white; }
+.button-danger-outline { border-color: #d49d9d; color: #912426; background: white; }
+
+.privacy-footer { text-align: center; color: #5f7068; font-size: 12px; line-height: 1.6; padding: 22px 8px 0; display: grid; gap: 4px; }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 20; background: #122720b8; display: grid; place-items: center; padding: 14px; overflow-y: auto; }
+.setup-modal { width: min(100%, 490px); background: #fffdf8; border-radius: 22px; padding: 22px; box-shadow: 0 22px 60px #10291f44; }
+.modal-heading { display: flex; justify-content: space-between; align-items: center; }
+.icon-button { border: 0; background: #e8f0ea; border-radius: 50%; width: 40px; height: 40px; font-size: 24px; color: #355248; }
+.setup-modal h2 { margin: 10px 0 8px; color: var(--green-dark); font-size: 22px; }
+.tamil-modal-copy { font-family: 'Noto Sans Tamil', sans-serif; font-size: 18px; line-height: 1.65; color: #1d3c32; margin: 8px 0 10px; }
+.setup-modal label { display: block; font-size: 14px; font-weight: 700; color: #3c5047; margin-top: 15px; }
+.setup-modal input { display: block; margin-top: 7px; }
+.modal-actions { display: flex; gap: 9px; justify-content: flex-end; flex-wrap: wrap; margin-top: 20px; }
+.modal-actions-stacked { flex-direction: column; align-items: stretch; }
+.error-text { color: #9b2222; font-size: 14px; font-weight: 600; }
+
+.debug-panel { position: fixed; z-index: 30; right: 12px; bottom: 12px; width: min(440px, calc(100% - 24px)); max-height: 55vh; overflow: auto; background: #13221e; color: #d7f5e3; border: 1px solid #3d6755; border-radius: 15px; padding: 14px; box-shadow: 0 12px 40px #0005; }
+.debug-head { display: flex; justify-content: space-between; align-items: center; }
+.debug-head button { background: transparent; color: white; border: 0; font-size: 22px; }
+.debug-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; line-height: 1.5; }
+
+@media (min-width: 640px) {
+  .app-shell { padding: 25px 22px 40px; }
+  .hero-card { padding: 30px; }
+  .talk-orb { min-height: 38vh; }
+  .talk-button { min-height: 34vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

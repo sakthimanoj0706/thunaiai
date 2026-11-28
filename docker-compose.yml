@@ -1,0 +1,30 @@
+services:
+  api:
+    build:
+      context: ./api
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3001
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_STT_MODEL: ${SARVAM_STT_MODEL:-saaras:v4}
+      SARVAM_STT_LANGUAGE: ${SARVAM_STT_LANGUAGE:-ta-IN}
+      SARVAM_STT_MODE: ${SARVAM_STT_MODE:-codemix}
+      SARVAM_STT_MAX_SECONDS: ${SARVAM_STT_MAX_SECONDS:-15}
+      SARVAM_LLM_MODEL: ${SARVAM_LLM_MODEL:-sarvam-105b-conversations}
+      SARVAM_LLM_API_VERSION: ${SARVAM_LLM_API_VERSION:-v1}
+    expose:
+      - "3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build:
+      context: ./web
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy

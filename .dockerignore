@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.env.*
+node_modules
+api/node_modules
+web/node_modules
+web/dist
+coverage
+web/coverage
+*.log
+.DS_Store
+README.md
+render.yaml
