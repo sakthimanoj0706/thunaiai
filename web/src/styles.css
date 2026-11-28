@@ -30,7 +30,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .brand span { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
 .setup-link { border: 1px solid var(--line); background: white; color: #2b4a40; border-radius: 999px; padding: 11px 14px; font-size: 13px; font-weight: 700; min-height: 44px; }
 
-.hero-card, .interaction-card, .safety-card { background: var(--cream); border: 1px solid var(--line); border-radius: 26px; box-shadow: 0 14px 38px #173d2e0b; }
+.hero-card, .interaction-card, .safety-card, .demo-card { background: var(--cream); border: 1px solid var(--line); border-radius: 26px; box-shadow: 0 14px 38px #173d2e0b; }
 .hero-card { padding: 23px 18px 20px; overflow: hidden; position: relative; }
 .hero-copy { text-align: center; }
 .eyebrow { display: inline-block; color: #566b62; font-size: 11px; font-weight: 800; letter-spacing: 1.4px; }
@@ -63,8 +63,18 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 
 .reply-card { display: flex; align-items: flex-start; gap: 12px; background: #f2f7f3; border: 1px solid #dce8df; padding: 15px; border-radius: 18px; }
 .reply-avatar { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: white; background: #2d6f5b; font-family: 'Noto Sans Tamil', sans-serif; font-weight: 700; font-size: 18px; }
+.reply-body { flex: 1; min-width: 0; }
+.reply-header-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .reply-label { color: #566b62; font-size: 10px; letter-spacing: 1px; font-weight: 800; }
-.reply-card p { margin: 5px 0 0; font-family: 'Noto Sans Tamil', sans-serif; font-size: 20px; line-height: 1.65; color: #1d3c32; overflow-wrap: anywhere; }
+.tts-status-tag { font-size: 11px; font-weight: 700; color: #195845; background: #e1f1e8; padding: 2px 8px; border-radius: 999px; }
+.tts-playing-tag { background: #d4eee0; color: #0c4736; }
+.reply-card p { margin: 6px 0 10px; font-family: 'Noto Sans Tamil', sans-serif; font-size: 20px; line-height: 1.65; color: #1d3c32; overflow-wrap: anywhere; }
+
+.audio-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.audio-btn { border: 1px solid #c3d5ca; background: white; color: #22463a; border-radius: 10px; padding: 7px 11px; font-size: 12px; font-weight: 700; min-height: 36px; }
+.audio-btn:disabled { opacity: .6; cursor: wait; }
+.audio-btn-play { background: var(--green); color: white; border-color: var(--green); }
+.audio-btn-stop { background: #fbe5e5; color: #8c1f22; border-color: #e9b9b9; }
 
 .notice { margin: 12px 0 0; border-radius: 13px; background: #fff6df; border: 1px solid #ebd39f; padding: 11px 13px; color: #694809; font-size: 14px; line-height: 1.55; font-weight: 500; }
 .hero-actions { display: grid; gap: 10px; margin-top: 12px; }
@@ -121,6 +131,17 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .action-stack .button { text-decoration: none; text-align: center; display: flex; align-items: center; justify-content: center; }
 .button-danger { background: var(--red); color: white; }
 .button-danger-outline { border-color: #d49d9d; color: #912426; background: white; }
+
+.demo-card { margin-top: 16px; padding: 19px; }
+.demo-tag { font-size: 11px; font-weight: 700; color: #3b584d; background: #e8f1ec; padding: 4px 10px; border-radius: 999px; }
+.demo-disclaimer { margin: 8px 0 14px; font-size: 13px; }
+.demo-grid { display: grid; gap: 10px; }
+.demo-scenario-btn { width: 100%; text-align: left; border: 1px solid #c9d9cf; background: #f7faf7; border-radius: 16px; padding: 14px 15px; display: flex; flex-direction: column; gap: 5px; transition: border-color .15s ease, background .15s ease; }
+.demo-scenario-btn:hover:not(:disabled) { border-color: var(--green); background: #eef6f1; }
+.demo-scenario-btn:disabled { opacity: .65; cursor: wait; }
+.demo-badge { font-size: 11px; font-weight: 800; color: var(--green-dark); letter-spacing: .4px; text-transform: uppercase; }
+.demo-utterance { font-family: 'Noto Sans Tamil', 'DM Sans', sans-serif; font-size: 17px; color: var(--ink); line-height: 1.45; overflow-wrap: anywhere; }
+.demo-desc { font-size: 13px; color: var(--muted); line-height: 1.45; }
 
 .privacy-footer { text-align: center; color: #5f7068; font-size: 12px; line-height: 1.6; padding: 22px 8px 0; display: grid; gap: 4px; }
 

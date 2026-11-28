@@ -13,6 +13,30 @@ import './styles.css';
 const EMPTY_FLAGS = () => ({ authority: undefined, arrest: undefined, secrecy: undefined, money: undefined, video: undefined });
 const RISK_ORDER = { none: 0, possible: 1, high: 2 };
 
+export const DEMO_SCENARIOS = [
+  {
+    id: 'everyday',
+    badge: 'Scenario A · Everyday companion',
+    title: 'Everyday tiredness & care',
+    utterance: 'Innaiku romba tired-ah irukken.',
+    description: 'Normal Tamil/Tanglish chat — warm reply, no scam warning.',
+  },
+  {
+    id: 'police-otp',
+    badge: 'Scenario B · Suspicious police call',
+    title: 'Police impersonation + OTP demand',
+    utterance: 'Oru person phone panni police-nu solli OTP kettaaru.',
+    description: 'Independent Safety Guard raises HIGH WARNING and guides safely.',
+  },
+  {
+    id: 'money-sent',
+    badge: 'Scenario C · Money already transferred',
+    title: 'Financial loss emergency (1930)',
+    utterance: 'Avanga sonnadha nambi naan already panam transfer panniten.',
+    description: 'Calm, non-judgmental reply with immediate 1930 & bank guidance.',
+  },
+];
+
 function strongerRisk(a, b) {
   return RISK_ORDER[a] >= RISK_ORDER[b] ? a : b;
 }
@@ -123,6 +147,8 @@ export default function App() {
   const [companion, setCompanion] = useState(() => new ScriptedCompanion());
   const [mode, setMode] = useState('scripted');
   const [sttConfigured, setSttConfigured] = useState(false);
+  const [ttsConfigured, setTtsConfigured] = useState(false);
+  const [ttsSpeaker, setTtsSpeaker] = useState(null);
   const [sttMaxSeconds, setSttMaxSeconds] = useState(15);
   const [modeNotice, setModeNotice] = useState('AI companion key not set — running scripted mode.');
   const [phase, setPhase] = useState('home');
@@ -130,6 +156,14 @@ export default function App() {
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [voiceConsent, setVoiceConsent] = useState('unset'); // unset | granted | declined
   const [showVoiceConsentModal, setShowVoiceConsentModal] = useState(false);
+  const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(true);
+  const [ttsState, setTtsState] = useState({
+    playing: false,
+    loading: false,
+    canReplay: false,
+    autoplayBlocked: false,
+    source: null,
+  });
   const [prompt, setPrompt] = useState('Press the button and talk to Thunai.');
   const [reply, setReply] = useState('Vanakkam. Naan Thunai, unga AI companion. En kooda Tamil-la pesalaam.');
   const [transcript, setTranscript] = useState('');
@@ -159,7 +193,10 @@ export default function App() {
   const [noSpeechPrompted, setNoSpeechPrompted] = useState(false);
 
   const speechInput = useMemo(() => new BrowserSpeechInput(), []);
-  const speechOutput = useMemo(() => new BrowserSpeechOutput(), []);
+  const speechOutput = useMemo(
+    () => new BrowserSpeechOutput({ onStateChange: (next) => setTtsState(next) }),
+    [],
+  );
   const sessionGuardRisk = useRef('none');
   const activeQuestionRef = useRef(rules.companion.dailyQuestions[0]);
   const pendingListenPurposeRef = useRef(null);
@@ -171,11 +208,17 @@ export default function App() {
       setCompanion(result.companion);
       setMode(result.mode);
       setSttConfigured(Boolean(result.sttConfigured));
+      setTtsConfigured(Boolean(result.ttsConfigured));
+      setTtsSpeaker(result.ttsSpeaker || null);
       setSttMaxSeconds(result.sttMaxSeconds || 15);
       setModeNotice(result.notice);
+      speechOutput.setCloudTtsConfigured(Boolean(result.ttsConfigured));
     });
-    return () => { alive = false; };
-  }, []);
+    return () => {
+      alive = false;
+      speechOutput.cleanup();
+    };
+  }, [speechOutput]);
 
   // Ctrl+Shift+D toggles diagnostics; the panel is hidden for ordinary users.
   useEffect(() => {
@@ -191,10 +234,18 @@ export default function App() {
 
   const canUseCloudVoice = sttConfigured && voiceConsent === 'granted' && speechInput.canRecordAudio();
 
+  const toggleVoiceOutput = () => {
+    setVoiceOutputEnabled((prev) => {
+      const next = !prev;
+      speechOutput.setEnabled(next);
+      return next;
+    });
+  };
+
   const speak = async (text, clipKey = null) => {
     setReply(text);
     const spoken = await speechOutput.speak(text, clipKey);
-    if (!spoken) {
+    if (!spoken && voiceOutputEnabled) {
       setNotice((prev) => prev || 'Tamil voice playback is unavailable on this device. Large Tamil text and buttons remain active.');
     }
   };
@@ -226,11 +277,10 @@ export default function App() {
     const scripted = companion instanceof ScriptedCompanion;
     const greeting = scripted
       ? companion.greet(profile.parentName || 'Amma')
-      : `Vanakkam ${profile.parentName || 'Amma'}. Naan Thunai, unga AI companion. Unga kooda konjam pesalaam.`;
+      : `வணக்கம் ${profile.parentName || 'Amma'}. நான் துணை (Thunai), உங்கள் AI தோழன். உங்களுடன் தமிழ்ல பேசலாம்.`;
     activeQuestionRef.current = rules.companion.dailyQuestions[0];
     setPrompt(rules.companion.dailyQuestions[0]);
-    await speak(greeting, 'greeting');
-    await speechOutput.speak(rules.companion.dailyQuestions[0]);
+    await speak(`${greeting} ${rules.companion.dailyQuestions[0]}`, 'greeting');
   };
 
   const runVoiceCapture = async (purposeOverride = null, forceCloud = null) => {
@@ -281,7 +331,7 @@ export default function App() {
       setConfirmKind(['followup', 'moneyCheck', 'consent'].includes(purposeAtStart) ? 'yesno' : 'transcript');
       setPhase('confirm');
       setPrompt('Neenga sonnathu sariyaa?');
-      await speechOutput.speak('Sariya?');
+      await speechOutput.speak('நீங்கள் சொன்னது சரியா?');
     };
 
     try {
@@ -304,7 +354,6 @@ export default function App() {
         return;
       }
 
-      // If Saaras cloud STT failed and browser SpeechRecognition is available, inform user and allow seamless fallback.
       if (useCloud && code !== 'not-allowed' && code !== 'no-speech') {
         setShowTextBox(true);
         setVoiceStage(canBrowser ? 'ready' : 'unavailable');
@@ -328,12 +377,12 @@ export default function App() {
         setNotice('Naan kekkren, pesunga. Illa keela irukkura text/buttons use pannalaam.');
         if (!noSpeechPrompted) {
           setNoSpeechPrompted(true);
-          await speechOutput.speak('Naan kekkren, pesunga', 'no-speech');
+          await speechOutput.speak('நான் கேட்கிறேன், பேசுங்கள்', 'no-speech');
         }
       } else {
         setVoiceStage('ready');
         setNotice('Sariya kekkala, konjam amaidhiyaana idathula innoru thadava sollunga. Text & buttons available.');
-        await speechOutput.speak('Sariya kekkala, konjam amaidhiyaana idathula innoru thadava sollunga', 'repeat');
+        await speechOutput.speak('சரியாகக் கேட்கவில்லை, இன்னொரு தடவை பொறுமையாகச் சொல்லுங்கள்', 'repeat');
       }
 
       setSpeechFailures((old) => {
@@ -355,7 +404,6 @@ export default function App() {
     if (busy) return;
     const purposeAtStart = phase === 'home' ? 'chat' : phase;
 
-    // Obtain explicit consent before the very first cloud audio upload to Sarvam Saaras v4.
     if (sttConfigured && voiceConsent === 'unset' && speechInput.canRecordAudio()) {
       pendingListenPurposeRef.current = purposeAtStart;
       setShowVoiceConsentModal(true);
@@ -416,9 +464,9 @@ export default function App() {
   };
 
   // Run the deterministic guard on each confirmed utterance and keep risk monotonic.
-  const updateGuardFromText = (text) => {
+  const updateGuardFromText = (text, baseFlags = flags, baseReasons = reasons) => {
     const inspected = inspectUtterance(text);
-    const combined = { ...flags };
+    const combined = { ...baseFlags };
     Object.entries(inspected.flags).forEach(([key, value]) => {
       if (value) combined[key] = true;
     });
@@ -426,19 +474,33 @@ export default function App() {
     const classified = classifyFlags(combined);
     sessionGuardRisk.current = strongerRisk(sessionGuardRisk.current, classified);
     setGuardRisk(sessionGuardRisk.current);
-    setReasons((previous) => [...new Set([...previous, ...inspected.matches])]);
+    setReasons([...new Set([...baseReasons, ...inspected.matches])]);
     return { inspected, combined };
   };
 
   // Main conversation turn: guard first, companion second, then monotonic risk merge.
-  const handleConfirmedUtterance = async (text) => {
+  const handleConfirmedUtterance = async (text, options = {}) => {
     const trimmed = String(text || '').trim();
     if (!trimmed) return;
     setBusy(true);
     setVoiceStage('thinking');
     setTranscript(trimmed);
-    const { combined: combinedFlags } = updateGuardFromText(trimmed);
-    const nextMessages = [...sessionMessages, { role: 'user', content: trimmed }].slice(-12);
+
+    const baseFlags = options.freshSession ? EMPTY_FLAGS() : flags;
+    const baseReasons = options.freshSession ? [] : reasons;
+    const baseHistory = options.freshSession ? [] : sessionMessages;
+    const baseFinalRisk = options.freshSession ? 'none' : finalRisk;
+    if (options.freshSession) {
+      sessionGuardRisk.current = 'none';
+      setGuardRisk('none');
+      setLlmRisk('none');
+      setFinalRisk('none');
+      setMoneyTransferred(null);
+      setConsentState('not-asked');
+    }
+
+    const { inspected, combined: combinedFlags } = updateGuardFromText(trimmed, baseFlags, baseReasons);
+    const nextMessages = [...baseHistory, { role: 'user', content: trimmed }].slice(-12);
     setSessionMessages(nextMessages);
 
     const companionResult = await callCompanion(nextMessages);
@@ -448,10 +510,30 @@ export default function App() {
       setReasons((previous) => [...new Set([...previous, ...companionResult.reasons.map((reason) => `AI: ${reason}`)])]);
     }
     const currentGuardRisk = strongerRisk(sessionGuardRisk.current, classifyFlags(combinedFlags));
-    const merged = strongerRisk(finalRisk, mergeRisk(currentGuardRisk, modelRisk));
+    const merged = strongerRisk(baseFinalRisk, mergeRisk(currentGuardRisk, modelRisk));
     setFinalRisk(merged);
     setSessionMessages((old) => [...old, { role: 'assistant', content: companionResult.reply }].slice(-12));
     setVoiceStage('response');
+
+    // If the user explicitly stated money was already transferred, immediately elevate 1930 and bank guidance.
+    if (inspected.moneyTransferred) {
+      setMoneyTransferred(true);
+      sessionGuardRisk.current = 'high';
+      setGuardRisk('high');
+      setFinalRisk('high');
+      const emergencyReply = mode === 'llm' && companionResult.reply
+        ? companionResult.reply
+        : `பயப்படாதீங்க, உங்க மேல எந்தத் தப்பும் இல்ல. ${rules.advice.moneyTransferred}`;
+      setConsentState('pending');
+      const consentQuestion = getTamilQuestion('familyConsent', profile.contactName);
+      activeQuestionRef.current = consentQuestion;
+      setPrompt(consentQuestion);
+      setPhase('consent');
+      setNotice('Financial emergency: call 1930 and notify your bank immediately.');
+      await speak(emergencyReply, 'money-emergency');
+      setBusy(false);
+      return;
+    }
 
     if (merged !== 'none') {
       const contextualAck = mode === 'llm' && companionResult.reply
@@ -477,9 +559,6 @@ export default function App() {
       activeQuestionRef.current = followQuestion;
       setPrompt(followQuestion);
       setPhase('chat');
-      if (companionResult.next_question) {
-        await speechOutput.speak(companionResult.next_question);
-      }
       setBusy(false);
       return;
     }
@@ -491,29 +570,35 @@ export default function App() {
       activeQuestionRef.current = nextQuestion;
       setPrompt(nextQuestion);
       setPhase('chat');
-      await speechOutput.speak(nextQuestion);
     } else {
       activeQuestionRef.current = 'Nandri. Edhavadhu sandhegam irundha Thunai-kitta pesunga.';
       setPrompt(activeQuestionRef.current);
-      await speechOutput.speak('Nandri. Edhavadhu sandhegam irundha unga family-kitta pesunga. Naan unga AI companion.');
       setPhase('home');
     }
     setBusy(false);
+  };
+
+  // Run one of the three simulated practice scenarios through the real pipeline.
+  const runDemoScenario = async (scenario) => {
+    if (busy) return;
+    setTranscriptProvider('demo');
+    setTranscriptConfidence(1);
+    setNotice(`Simulated practice scenario (${scenario.badge}): processed through the live Safety Guard and companion pipeline.`);
+    await handleConfirmedUtterance(scenario.utterance, { freshSession: true });
   };
 
   // Safety mode asks no more than two relevant follow-up questions.
   const startSafetyConversation = async (risk, preferredQuestion, acknowledgement, knownFlags = flags) => {
     setFinalRisk((old) => strongerRisk(old, risk));
     setPhase('safety');
-    await speak(acknowledgement || 'Bayapadureenga pola irukku. Naan unga kooda irukken. Konjam details ketkaren.');
     const queue = buildFollowUpQueue(knownFlags, preferredQuestion);
     setFollowUps(queue);
     setFollowUpIndex(0);
     if (queue.length > 0) {
       activeQuestionRef.current = queue[0].text;
       setPrompt(queue[0].text);
-      await speechOutput.speak(queue[0].text);
       setPhase('followup');
+      await speak(acknowledgement || 'Bayapadureenga pola irukku. Naan unga kooda irukken. Konjam details ketkaren.');
     } else {
       await finishSafety(risk);
     }
@@ -551,7 +636,6 @@ export default function App() {
     setPrompt(rules.questions.moneyTransferred);
     setPhase('moneyCheck');
     await speak(advice, clip);
-    await speechOutput.speak(rules.questions.moneyTransferred);
   };
 
   // A reported transfer upgrades the session to high risk and prioritises 1930.
@@ -571,7 +655,9 @@ export default function App() {
       activeQuestionRef.current = question;
       setPrompt(question);
       setPhase('consent');
-      await speechOutput.speak(question);
+      if (answer !== 'yes') {
+        await speechOutput.speak(question);
+      }
     } else {
       setPhase('result');
     }
@@ -822,9 +908,51 @@ export default function App() {
 
         <div className="reply-card" aria-live="polite">
           <div className="reply-avatar">த</div>
-          <div>
-            <span className="reply-label">THUNAI SAYS</span>
+          <div className="reply-body">
+            <div className="reply-header-row">
+              <span className="reply-label">
+                THUNAI SAYS {ttsConfigured && voiceOutputEnabled ? '· BULBUL V4 VOICE' : ''}
+              </span>
+              {ttsState.loading && <span className="tts-status-tag">Generating Tamil voice…</span>}
+              {ttsState.playing && <span className="tts-status-tag tts-playing-tag">🔊 Speaking…</span>}
+            </div>
             <p>{reply}</p>
+            <div className="audio-controls" role="group" aria-label="Voice response controls">
+              {ttsState.autoplayBlocked && (
+                <button
+                  type="button"
+                  className="audio-btn audio-btn-play"
+                  onClick={() => speechOutput.replay()}
+                >
+                  ▶️ Play Tamil audio · குரலைக் கேள்
+                </button>
+              )}
+              <button
+                type="button"
+                className="audio-btn"
+                onClick={() => speechOutput.replay()}
+                disabled={ttsState.loading}
+              >
+                🔊 Replay · மீண்டும் கேள்
+              </button>
+              {ttsState.playing && (
+                <button
+                  type="button"
+                  className="audio-btn audio-btn-stop"
+                  onClick={() => speechOutput.stop()}
+                >
+                  ⏹ Stop audio · நிறுத்து
+                </button>
+              )}
+              <button
+                type="button"
+                className="audio-btn"
+                onClick={toggleVoiceOutput}
+                aria-pressed={voiceOutputEnabled}
+              >
+                {voiceOutputEnabled ? '🔔 Voice output: ON' : '🔕 Voice output: OFF'}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -892,9 +1020,11 @@ export default function App() {
               <span className="eyebrow">
                 {transcriptProvider === 'sarvam'
                   ? 'SAARAS V4 TRANSCRIPT RECEIVED'
-                  : transcriptProvider === 'text'
-                    ? 'TYPED TEXT · 100% CONFIDENCE'
-                    : `HEARD TEXT · ${Math.round(transcriptConfidence * 100)}% CONFIDENCE`}
+                  : transcriptProvider === 'demo'
+                    ? 'SIMULATED PRACTICE INPUT'
+                    : transcriptProvider === 'text'
+                      ? 'TYPED TEXT · 100% CONFIDENCE'
+                      : `HEARD TEXT · ${Math.round(transcriptConfidence * 100)}% CONFIDENCE`}
               </span>
               <p>{transcript}</p>
               <strong>{phase === 'confirm-yesno' ? prompt : 'Sariya? (சரியா?)'}</strong>
@@ -1011,6 +1141,33 @@ export default function App() {
         </section>
       )}
 
+      <section className="demo-card" aria-label="Try Thunai simulated demo scenarios">
+        <div className="section-heading">
+          <span className="eyebrow">TRY THUNAI · SIMULATED PRACTICE SCENARIOS</span>
+          <span className="demo-tag">Simulated examples</span>
+        </div>
+        <p className="muted demo-disclaimer">
+          For judges &amp; families: tap a practice scenario below to send the sample utterance through Thunai&apos;s live
+          Normalizer → Independent Safety Guard → Companion → Monotonic Risk Merge → Tamil Voice Output pipeline. These are
+          simulated text inputs (not a live microphone capture, real scam call, money transfer, or automatic family alert).
+        </p>
+        <div className="demo-grid">
+          {DEMO_SCENARIOS.map((scenario) => (
+            <button
+              key={scenario.id}
+              type="button"
+              className="demo-scenario-btn"
+              disabled={busy}
+              onClick={() => runDemoScenario(scenario)}
+            >
+              <span className="demo-badge">{scenario.badge}</span>
+              <strong className="demo-utterance">&ldquo;{scenario.utterance}&rdquo;</strong>
+              <span className="demo-desc">{scenario.description}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <footer className="privacy-footer">
         <span>🔒 Thunai never saves your voice clips or conversation history on this device or server.</span>
         <span>When cloud voice is enabled with your consent, short audio is sent to Sarvam AI (Saaras v4) for transcription.</span>
@@ -1035,8 +1192,12 @@ export default function App() {
                 finalRisk,
                 mode,
                 sttConfigured,
+                ttsConfigured,
+                ttsSpeaker,
                 voiceConsent,
+                voiceOutputEnabled,
                 phase,
+                moneyTransferred,
                 consentState,
               },
               null,

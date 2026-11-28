@@ -47,9 +47,14 @@ describe('Thunai independent Safety Guard', () => {
     expect(inspectUtterance('Bank-la irundhu call, video call-la irunga').risk).toBe('high');
   });
 
-  it('handles Tamil script warning phrases and already-transferred money', () => {
+  it('handles Tamil script warning phrases and already-transferred money (including Scenario C)', () => {
     expect(inspectUtterance('போலீஸ் என்று சொன்னார்கள், கைது செய்வோம்').risk).toBe('high');
-    expect(inspectUtterance('பணம் அனுப்பிவிட்டேன்').risk).toBe('high');
+    const tamilSent = inspectUtterance('பணம் அனுப்பிவிட்டேன்');
+    expect(tamilSent.risk).toBe('high');
+    expect(tamilSent.moneyTransferred).toBe(true);
+    const scenarioC = inspectUtterance('Avanga sonnadha nambi naan already panam transfer panniten.');
+    expect(scenarioC.risk).toBe('high');
+    expect(scenarioC.moneyTransferred).toBe(true);
   });
 
   it('respects explicit negation while still catching later unnegated threats', () => {

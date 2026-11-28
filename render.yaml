@@ -23,3 +23,13 @@ services:
         value: sarvam-105b-conversations
       - key: SARVAM_LLM_API_VERSION
         value: v1
+      - key: SARVAM_TTS_MODEL
+        value: bulbul:v4-flash
+      - key: SARVAM_TTS_LANGUAGE
+        value: ta-IN
+      - key: SARVAM_TTS_SPEAKER
+        value: gokul_ta_narration
+      - key: SARVAM_TTS_PACE
+        value: "0.95"
+      - key: SARVAM_TTS_CODEC
+        value: mp3

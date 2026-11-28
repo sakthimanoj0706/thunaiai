@@ -57,6 +57,7 @@ describe('Production single-origin serving & deployment artifacts', () => {
       expect(bundle).toContain('/api/health');
       expect(bundle).toContain('/api/chat');
       expect(bundle).toContain('/api/transcribe');
+      expect(bundle).toContain('/api/speak');
       expect(bundle).not.toMatch(/http:\/\/localhost:\d+/i);
       expect(bundle).not.toMatch(/http:\/\/127\.0\.0\.1:\d+/i);
       expect(bundle).not.toContain('sk_');
@@ -73,6 +74,8 @@ describe('Production single-origin serving & deployment artifacts', () => {
     expect(renderYaml).toContain('sync: false');
     expect(renderYaml).toContain('value: saaras:v4');
     expect(renderYaml).toContain('value: sarvam-105b-conversations');
+    expect(renderYaml).toContain('value: bulbul:v4-flash');
+    expect(renderYaml).toContain('value: gokul_ta_narration');
 
     const dockerfile = fs.readFileSync(path.join(ROOT_DIR, 'Dockerfile'), 'utf8');
     expect(dockerfile).toContain('FROM node:20-alpine AS web-build');

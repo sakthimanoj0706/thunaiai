@@ -74,12 +74,21 @@ describe('Thunai Express backend: Sarvam Saaras v4 STT, Sarvam-105B LLM, securit
     expect(health.provider).toBe('sarvam');
     expect(health.sttConfigured).toBe(false);
     expect(health.llmConfigured).toBe(false);
+    expect(health.ttsConfigured).toBe(false);
     expect(JSON.stringify(health)).not.toContain('SARVAM_API_KEY');
     expect(fetchSpy).not.toHaveBeenCalled();
 
     const sttRes = await fetch(`${srv.baseUrl}/api/transcribe`, { method: 'POST' });
     expect(sttRes.status).toBe(503);
     expect(await sttRes.json()).toEqual({ error: 'stt_key_not_set' });
+
+    const ttsRes = await fetch(`${srv.baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'வணக்கம்' }),
+    });
+    expect(ttsRes.status).toBe(503);
+    expect(await ttsRes.json()).toEqual({ error: 'tts_key_not_set' });
 
     const chatRes = await fetch(`${srv.baseUrl}/api/chat`, {
       method: 'POST',
@@ -361,16 +370,119 @@ describe('Thunai Express backend: Sarvam Saaras v4 STT, Sarvam-105B LLM, securit
     expect(await limited.json()).toEqual({ error: 'rate_limited' });
   });
 
-  it('keeps STT and LLM configuration logically separable while sharing SARVAM_API_KEY', async () => {
+  it('keeps STT, LLM, and TTS configuration logically separable while sharing SARVAM_API_KEY', async () => {
     const srv = await startTestServer({
       sarvamApiKey: 'sk_shared_sarvam',
-      env: { SARVAM_STT_ENABLED: 'false', SARVAM_LLM_ENABLED: 'true' },
+      env: { SARVAM_STT_ENABLED: 'false', SARVAM_LLM_ENABLED: 'true', SARVAM_TTS_ENABLED: 'true' },
     });
     activeServers.push(srv);
 
     const health = await (await fetch(`${srv.baseUrl}/api/health`)).json();
     expect(health.sttConfigured).toBe(false);
     expect(health.llmConfigured).toBe(true);
+    expect(health.ttsConfigured).toBe(true);
+    expect(health.tts.model).toBe('bulbul:v4-flash');
+    expect(health.tts.speaker).toBe('gokul_ta_narration');
+  });
+
+  it('calls Sarvam Bulbul v4 Flash at https://api.sarvam.ai/text-to-speech, decodes base64 MP3, and handles validation/errors', async () => {
+    let seenUrl = '';
+    let seenHeaders = {};
+    let seenPayload = null;
+    let ttsScenario = 'ok';
+    const fakeMp3 = Buffer.from('ID3-mock-tamil-mp3-audio-bytes');
+
+    const mockFetch = vi.fn().mockImplementation(async (url, init) => {
+      seenUrl = url;
+      seenHeaders = init.headers;
+      seenPayload = JSON.parse(init.body);
+      if (ttsScenario === '401') return { ok: false, status: 401 };
+      if (ttsScenario === '429') return { ok: false, status: 429 };
+      if (ttsScenario === '500') return { ok: false, status: 500 };
+      if (ttsScenario === 'timeout') {
+        const err = new Error('Timed out');
+        err.name = 'TimeoutError';
+        throw err;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          request_id: 'tts_req_1',
+          audios: [fakeMp3.toString('base64')],
+        }),
+      };
+    });
+
+    const srv = await startTestServer({
+      sarvamApiKey: 'sk_tts_secret',
+      fetchImpl: mockFetch,
+    });
+    activeServers.push(srv);
+
+    const okRes = await fetch(`${srv.baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'வணக்கம் அம்மா, உடனே 1930-க்கு அழைக்கவும்.' }),
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get('content-type')).toBe('audio/mpeg');
+    const audioBuf = Buffer.from(await okRes.arrayBuffer());
+    expect(audioBuf.equals(fakeMp3)).toBe(true);
+
+    expect(seenUrl).toBe('https://api.sarvam.ai/text-to-speech');
+    expect(seenHeaders['api-subscription-key']).toBe('sk_tts_secret');
+    expect(seenPayload).toEqual({
+      text: 'வணக்கம் அம்மா, உடனே 1930-க்கு அழைக்கவும்.',
+      language_code: 'ta-IN',
+      model: 'bulbul:v4-flash',
+      speaker: 'gokul_ta_narration',
+      pace: 0.95,
+      output_audio_codec: 'mp3',
+    });
+
+    // Empty and oversized text validation
+    const emptyRes = await fetch(`${srv.baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: '   ' }),
+    });
+    expect(emptyRes.status).toBe(400);
+
+    const tooLongRes = await fetch(`${srv.baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'அ'.repeat(2505) }),
+    });
+    expect(tooLongRes.status).toBe(400);
+    expect(await tooLongRes.json()).toEqual({ error: 'tts_text_too_long' });
+
+    ttsScenario = '401';
+    const r401 = await fetch(`${srv.baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'வணக்கம்' }),
+    });
+    expect(r401.status).toBe(502);
+    expect(await r401.json()).toEqual({ error: 'tts_auth_failed' });
+
+    ttsScenario = '429';
+    const r429 = await fetch(`${srv.baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'வணக்கம்' }),
+    });
+    expect(r429.status).toBe(429);
+    expect(await r429.json()).toEqual({ error: 'tts_rate_limited' });
+
+    ttsScenario = 'timeout';
+    const r504 = await fetch(`${srv.baseUrl}/api/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'வணக்கம்' }),
+    });
+    expect(r504.status).toBe(504);
+    expect(await r504.json()).toEqual({ error: 'tts_timeout' });
   });
 
   it('has zero hardcoded localhost URLs in frontend source code', () => {
