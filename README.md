@@ -1,83 +1,410 @@
-# Thunai (துணை) — Tamil AI Companion & Digital Safety Partner
+# Thunai (துணை) — Tamil Voice-First Digital Safety Companion
 
-Thunai is a voice-first, mobile-friendly Tamil & Tanglish AI companion built for older adults in Tamil Nadu. It combines warm everyday companionship with an independent deterministic **Safety Guard** that helps seniors recognise digital-arrest and phone-impersonation warning signs, reach trusted family members with explicit consent, and call India's **1930** cybercrime helpline immediately if money was transferred.
-
-> **Core safety principle:** *Sarvam AI understands, converses, and speaks. The independent Safety Guard protects. Family and 1930 support.*
-
----
-
-## 1. Product Overview
-
-Older adults frequently experience everyday loneliness and are disproportionately targeted by "digital arrest" phone/video scams (callers impersonating police, CBI, customs, courts, or bank officials and demanding secrecy, OTPs, or "safe account" transfers).
-
-Thunai provides:
-- **Everyday Tamil/Tanglish companionship** powered by **Sarvam-105B Conversations** (`sarvam-105b-conversations`), plus a full **ScriptedCompanion** fallback when no API key is configured.
-- **Code-mixed Tamil/Tanglish speech recognition** powered by **Sarvam Saaras v4** (`saaras:v4`, `ta-IN`, `codemix` mode), with automatic fallback to browser `SpeechRecognition` and large tap-to-type controls.
-- **Spoken Tamil voice responses** powered by **Sarvam Bulbul v4 Flash** (`bulbul:v4-flash`, `ta-IN`, configurable `gokul_ta_narration` speaker, MP3 audio) with Replay, Stop, Voice ON/OFF toggle, autoplay-block recovery, and browser `speechSynthesis` fallback.
-- **Independent Deterministic Safety Guard** that evaluates every transcript independently of the LLM and uses monotonic risk merging (`mergeRisk`) so an LLM can raise risk (`none` → `possible` → `high`) but **can never downgrade** a Safety Guard warning or declare a suspicious call "safe".
-- **Judge Demo Mode ("Try Thunai · Simulated Practice Scenarios")** with three clearly labeled practice buttons (Scenario A: Everyday companion, Scenario B: Suspicious police/OTP call, Scenario C: Money already transferred) that feed directly into the live normalizer, Safety Guard, companion, and voice output pipeline.
+> **"A trusted voice, when fear takes over."**
+> Hackathon track: **Everyday Access for All**
 
 ---
 
-## 2. Architecture Diagram
+## ⚡ Quick Start — One Command (Docker)
+
+> **Hackathon requirement:** *"Add a Docker setup file, so we can start your app with one command."*
+
+With Docker Desktop running, from the repository root:
+
+```powershell
+git clone https://github.com/sakthimanoj0706/thunaiai.git
+cd thunaiai
+docker compose up --build
+```
+
+Then open **http://localhost:8080** in your browser.
+
+- No API key is needed to start the app. Without a key, Thunai runs in **scripted companion mode** (see [No-Key Mode](#15-no-key-mode-no-sarvam-api-key)).
+- Stop the app with `Ctrl + C` and then `docker compose down`.
+
+New to Docker on Windows? Start at [Windows Prerequisites](#7-prerequisites--windows-11).
+
+---
+
+## Table of Contents
+
+1. [What is Thunai?](#1-what-is-thunai)
+2. [Problem and Solution](#2-problem-and-solution)
+3. [Main Features](#3-main-features)
+4. [Technology Stack](#4-technology-stack)
+5. [Architecture](#5-architecture)
+6. [Docker Setup Overview](#6-docker-setup-overview)
+7. [Prerequisites — Windows 11](#7-prerequisites--windows-11)
+8. [WSL 2 Setup](#8-wsl-2-setup)
+9. [Docker Desktop Installation](#9-docker-desktop-installation)
+10. [Verify Docker](#10-verify-docker)
+11. [Get the Code](#11-get-the-code)
+12. [One-Command Docker Startup](#12-one-command-docker-startup)
+13. [Open the Application](#13-open-the-application)
+14. [API Health Verification](#14-api-health-verification)
+15. [No-Key Mode](#15-no-key-mode-no-sarvam-api-key)
+16. [Sarvam API Configuration](#16-sarvam-api-configuration-live-ai-mode)
+17. [Application Testing](#17-application-testing)
+18. [Privacy and Security](#18-privacy-and-security)
+19. [Troubleshooting (Windows)](#19-troubleshooting-windows)
+20. [Test Status and Known Limitations](#20-test-status-and-known-limitations)
+
+---
+
+## 1. What is Thunai?
+
+Thunai is a mobile-friendly, voice-first Tamil and Tanglish AI companion for older adults in Tamil Nadu. It supports everyday conversation. It also helps seniors recognise "digital arrest" and phone-impersonation warning signs, reach a trusted family member with their explicit consent, and call India's **1930** cybercrime helpline if money has already been transferred.
+
+> **Core safety principle:** Sarvam AI understands, converses, and speaks. The independent Safety Guard protects. Family and 1930 support.
+
+Thunai is **not** a call-interception or background-monitoring app. The user opens Thunai and presses the microphone button to describe a situation, ideally during a safe pause or after ending a suspicious call.
+
+---
+
+## 2. Problem and Solution
+
+**Problem.** In digital-arrest scams, callers pretend to be police, CBI, customs, court, or bank officials. They threaten arrest, demand secrecy, and ask for OTPs or "safe account" transfers. Fear and isolation remove the second opinion an elderly person would normally get. Awareness campaigns and helplines matter, but many seniors still have no easy way to explain the situation in their own language at the moment they become suspicious.
+
+**Solution.** Thunai gives seniors an accessible second opinion. They speak naturally in Tamil or Tanglish. Thunai transcribes the speech, checks it with an independent Safety Guard, replies with calm guidance in spoken Tamil, and points them to trusted human help: family, their bank, or 1930.
+
+---
+
+## 3. Main Features
+
+| # | Feature | Implementation |
+|---|---|---|
+| 1 | Tamil/Tanglish voice-first companion | Large mic button, Tamil-script UI, short calm replies |
+| 2 | Intentional microphone activation | Mic starts only after a button press and a Voice Privacy Notice consent; recording is capped at 15 s |
+| 3 | Speech recognition | **Sarvam Saaras v4** (`saaras:v4`, `ta-IN`, `codemix`) via `POST /api/transcribe` |
+| 4 | Conversational AI | **Sarvam-105B Conversations** (`sarvam-105b-conversations`) via `POST /api/chat`, with strict JSON schema validation |
+| 5 | Tamil voice responses | **Sarvam Bulbul v4 Flash** (`bulbul:v4-flash`, speaker `gokul_ta_narration`) via `POST /api/speak`, with Replay, Stop, and Voice ON/OFF controls |
+| 6 | Independent Safety Guard | Deterministic rules in the browser (normalizer, negation and harmless-context handling) evaluate every confirmed utterance |
+| 7 | Monotonic risk merging | `none → possible → high`: the LLM can raise risk but can never downgrade a Safety Guard warning |
+| 8 | Police/OTP scam warnings | HIGH WARNING card with the signals it noticed and safe next steps |
+| 9 | 1930 emergency guidance | Shows a "Money may have been transferred" banner and a **Call 1930 first** (`tel:1930`) button |
+| 10 | Trusted-contact consent flow | WhatsApp/SMS composer opens only after an explicit "ஆம்" and is never auto-sent |
+| 11 | Text and browser fallback | Tap-to-type input, browser `SpeechRecognition`/`speechSynthesis`, and a `ScriptedCompanion` when no API key is set |
+| 12 | Judge Demo Scenarios A, B, C | Clearly labelled **simulated practice inputs** (see below) |
+
+**What is simulated vs. live in demo mode.** The three "Try Thunai · Simulated Practice Scenarios" buttons replace the *microphone input* with a fixed sample sentence:
+
+- **Scenario A, Everyday companion:** *"Innaiku romba tired-ah irukken."*
+- **Scenario B, Suspicious police call:** *"Oru person phone panni police-nu solli OTP kettaaru."*
+- **Scenario C, Money already transferred:** *"Avanga sonnadha nambi naan already panam transfer panniten."*
+
+Everything after the input is real. The sample text goes through the live normalizer, Safety Guard, companion (Sarvam-105B when configured, otherwise scripted), risk merge, and Tamil voice output. No real scam call, money transfer, or family alert takes place.
+
+---
+
+## 4. Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18.3, Vite 5.4, mobile-first CSS, relative `/api/*` paths |
+| Backend | Node.js 20 (Docker image `node:20-alpine`), Express 4.21 |
+| Speech-to-Text | Sarvam Saaras v4 |
+| LLM companion | Sarvam-105B Conversations |
+| Text-to-Speech | Sarvam Bulbul v4 Flash |
+| Safety | Independent deterministic Safety Guard and monotonic risk merge |
+| Web server (Compose) | Nginx 1.27 (`nginx:1.27-alpine`) serving the React build and proxying `/api/*` |
+| Containers | Docker and Docker Compose (`docker-compose.yml`), plus a root single-origin `Dockerfile` and `render.yaml` for cloud deployment |
+| Tests | Vitest 2 (11 suites, 50 tests) |
+
+---
+
+## 5. Architecture
 
 ```mermaid
 flowchart TD
-    Judge["Senior User / Judge Browser<br/>(Mobile, Tablet, Laptop over HTTPS)"]
-    Express["Node.js + Express Single-Origin Server<br/>(Serves React Build + /api/*)"]
-    Guard["Independent Deterministic Safety Guard<br/>(Normalizer + Context/Negation + Monotonic Merge)"]
-    Scripted["ScriptedCompanion<br/>(No-Key Fallback)"]
-    Saaras["Sarvam Saaras v4 STT<br/>POST https://api.sarvam.ai/speech-to-text"]
-    SarvamLLM["Sarvam-105B Conversations<br/>POST https://api.sarvam.ai/v1/chat/completions"]
-    Bulbul["Sarvam Bulbul v4 Flash TTS<br/>POST https://api.sarvam.ai/text-to-speech"]
-    Family["Explicit Consent Actions<br/>(wa.me / sms: / tel: / tel:1930)"]
+    A["Elderly User"] --> B["React Thunai UI (Nginx container, port 8080)"]
+    B --> C["SpeechInput (mic press + consent, max 15s)"]
+    C -->|"POST /api/transcribe"| D["Node.js Express API (api container, port 3001 internal)"]
+    D --> E["Sarvam Saaras v4 STT"]
+    E -->|"Tamil/Tanglish transcript"| F["Normalizer"]
+    F --> G["Independent Safety Guard"]
+    F -->|"POST /api/chat"| H["Sarvam-105B Conversations"]
+    G --> I["Monotonic Risk Merge"]
+    H --> I
+    I -->|"POST /api/speak"| J["Sarvam Bulbul v4 Flash TTS"]
+    J --> K["Tamil Voice Response"]
+    I --> L["1930 / Trusted Contact Guidance (explicit consent)"]
+    D -.->|"No key: HTTP 503"| M["ScriptedCompanion + browser speech/text fallback"]
+```
 
-    Judge -->|"1. Explicit Mic Tap + Consent<br/>Multipart Blob (<=15s) -> POST /api/transcribe"| Express
-    Express -->|"api-subscription-key (Server-Only)"| Saaras
-    Saaras -->|"Tamil / Tanglish Transcript"| Express
-    Express -->|"Safe JSON Transcript"| Judge
+The normalizer, Safety Guard, and risk merge run in the browser. The Express backend only proxies the three Sarvam APIs and keeps `SARVAM_API_KEY` on the server.
 
-    Judge -->|"2. Transcript -> Normalizer -> Safety Guard"| Guard
-    Judge -->|"3. Recent Text Window -> POST /api/chat"| Express
-    Express -->|"If SARVAM_API_KEY set"| SarvamLLM
-    Express -.->|"503 key_not_set -> Browser Fallback"| Scripted
-    SarvamLLM -->|"Validated JSON Reply"| Express
-    Express --> Judge
+---
 
-    Judge -->|"4. Reply Text -> POST /api/speak"| Express
-    Express -->|"bulbul:v4-flash (gokul_ta_narration)"| Bulbul
-    Bulbul -->|"Base64 MP3 Decoded in Memory"| Express
-    Express -->|"audio/mpeg Stream"| Judge
+## 6. Docker Setup Overview
 
-    Guard -->|"Monotonic mergeRisk(guardRisk, llmRisk)"| Family
+These values come from the repository's `docker-compose.yml`, `api/Dockerfile`, `web/Dockerfile`, and `web/nginx.conf`:
+
+| Service | Build context | Image base | Container port | Host port | Notes |
+|---|---|---|---|---|---|
+| `api` | `./api` | `node:20-alpine` | `3001` | *not published* (`expose` only) | Express API. Health check: `GET http://127.0.0.1:3001/api/health` every 10 s |
+| `web` | `./web` | `node:20-alpine` build stage → `nginx:1.27-alpine` | `80` | **`8080`** (`"8080:80"`) | Serves the React build. Proxies `/api/*` to `http://api:3001/api/`. Starts only after `api` is healthy |
+
+- **Browser URL:** http://localhost:8080
+- **Frontend → backend:** the browser calls relative paths such as `/api/health` on port 8080. Nginx in the `web` container forwards them over Docker's internal network to the `api` service at `api:3001`. The browser never calls `localhost:3001`.
+- **Environment:** the `api` service reads `SARVAM_*` variables from your shell or the root `.env` file (Docker Compose loads `.env` automatically). The `web` container receives no API key.
+- **Image hygiene:** `.dockerignore` excludes `.env`, `.env.*`, `node_modules`, and build output, so secrets are never copied into images.
+
+> The root `Dockerfile` and `render.yaml` serve a separate purpose: a single-container, single-origin deployment on Render, where Express serves both the UI and `/api/*` on `PORT`. `docker compose up --build` does not use them.
+
+---
+
+## 7. Prerequisites — Windows 11
+
+You need:
+
+- **Windows 11, 64-bit** (x86_64)
+- **Hardware virtualization enabled** in BIOS/UEFI (Intel VT-x / AMD-V). To check it, open Task Manager → Performance → CPU and look at **Virtualization: Enabled**.
+- **WSL 2**, version 2.1.5 or later
+- **Docker Desktop for Windows** using the WSL 2 backend
+- **Git for Windows**: https://git-scm.com/download/win
+- **Internet connectivity**, needed to pull images and npm packages during the build, and for live Sarvam AI features
+- At least **8 GB RAM** is recommended
+
+Official Docker guide: https://docs.docker.com/desktop/setup/install/windows-install/
+
+---
+
+## 8. WSL 2 Setup
+
+> If `wsl --version` already shows WSL 2.1.5 or newer and `wsl --status` shows `Default Version: 2`, skip to [Docker Desktop Installation](#9-docker-desktop-installation). Do not reinstall a working WSL.
+
+1. Open **PowerShell as Administrator** and run:
+
+   ```powershell
+   wsl --install
+   ```
+
+2. **Restart Windows** if asked.
+
+3. After the restart, open PowerShell again and run:
+
+   ```powershell
+   wsl --update
+   wsl --version
+   wsl --status
+   wsl --list --verbose
+   wsl --set-default-version 2
+   ```
+
+Docker Desktop does not need a separate Linux distribution such as Ubuntu. It creates its own `docker-desktop` WSL distribution.
+
+---
+
+## 9. Docker Desktop Installation
+
+1. Open the official page: https://docs.docker.com/desktop/setup/install/windows-install/
+2. Download **Docker Desktop for Windows — x86_64**. Do not use third-party mirrors or download scripts.
+3. Run **`Docker Desktop Installer.exe`** and approve the Windows UAC prompt.
+4. On the configuration screen, keep **"Use WSL 2 instead of Hyper-V (recommended)"** selected.
+5. Finish the installation. Choose **Close and restart** or sign out if prompted.
+6. Open **Docker Desktop** from the Start menu. Review and accept the Docker Subscription Service Agreement yourself.
+7. In **Settings → General**, make sure **"Use the WSL 2 based engine"** is checked. Leave Docker in the default **Linux containers** mode.
+8. Wait until Docker Desktop shows **Engine running**.
+
+---
+
+## 10. Verify Docker
+
+Open a **new** PowerShell window:
+
+```powershell
+docker --version
+docker compose version
+docker version
+docker info
+```
+
+- `docker --version` only shows that the **CLI** is installed.
+- `docker version` must show both **Client** and **Server** sections, and `docker info` must print server details without errors. Those two outputs confirm that the **Docker Engine** is running. If they print `error during connect`, Docker Desktop is not running yet.
+
+Run the official test container:
+
+```powershell
+docker run --rm hello-world
+```
+
+Expected output includes:
+
+```text
+Hello from Docker!
+This message shows that your installation appears to be working correctly.
+```
+
+The `--rm` flag removes the test container after it exits.
+
+---
+
+## 11. Get the Code
+
+### Fresh clone
+
+```powershell
+git clone https://github.com/sakthimanoj0706/thunaiai.git
+cd thunaiai
+docker compose config --quiet
+```
+
+Run all Docker commands from the **repository root**, the folder that contains `docker-compose.yml`. If `docker compose config --quiet` prints nothing and returns to the prompt, the Compose file is valid.
+
+### Already have the project
+
+If the repository is already on your machine, for example at `D:\thunai` (the folder name can differ from the repo name `thunaiai`):
+
+```powershell
+cd D:\thunai
+git pull
+docker compose config --quiet
 ```
 
 ---
 
-## 3. Technology and Model Stack
+## 12. One-Command Docker Startup
 
-| Layer | Technology / Model | Configuration |
-| :--- | :--- | :--- |
-| **Frontend** | React 18, Vite 5, Accessible CSS | Mobile-first (`320px`–desktop), relative `/api/*` paths |
-| **Backend** | Node.js (v20+ / v24), Express 4 | Single-origin SPA + API server, in-memory audio handling |
-| **Speech-to-Text (STT)** | **Sarvam Saaras v4** | `model=saaras:v4`, `language_code=ta-IN`, `mode=codemix`, max `15s` |
-| **Conversational LLM** | **Sarvam-105B Conversations** | `model=sarvam-105b-conversations`, `/v1/chat/completions`, JSON schema |
-| **Text-to-Speech (TTS)** | **Sarvam Bulbul v4 Flash** | `model=bulbul:v4-flash`, `language_code=ta-IN`, `speaker=gokul_ta_narration`, `pace=0.95`, `output_audio_codec=mp3` |
-| **Safety Engine** | Deterministic Safety Guard | 5 scam signal categories, clause-scoped negation, harmless context filter, monotonic `mergeRisk` |
-| **Testing** | Vitest 2 | 11 test suites covering STT, LLM, TTS, Safety Guard, Consent, and Single-Origin Deployment |
-| **Containers & Cloud** | Docker, Docker Compose, Render Blueprint | Root multi-stage `Dockerfile` + `render.yaml` (`region: singapore`) |
+```powershell
+docker compose up --build
+```
+
+This single command:
+
+1. **Builds** two images:
+   - `thunai-api`: installs the Express production dependencies and copies `api/src`.
+   - `thunai-web`: runs `npm ci` and `vite build` for the React app, then copies the static build into an Nginx image with `web/nginx.conf`.
+2. **Starts** the `api` container and waits until its health check (`/api/health`) passes.
+3. **Starts** the `web` container and publishes it on **host port 8080**.
+
+The first build downloads base images and npm packages. It can take a few minutes, depending on your connection.
+
+You should see a log line similar to:
+
+```text
+api-1  | Thunai server listening on 0.0.0.0:3001; STT configured: false; LLM configured: false; TTS configured: false; static UI: false
+```
+
+With no API key, the three flags show `false`. With a valid key, they show `true`. `static UI: false` is expected in Compose, because Nginx, not Express, serves the UI.
+
+### Detached mode (optional)
+
+```powershell
+docker compose up --build -d
+```
+
+### Monitor
+
+```powershell
+docker compose ps
+docker compose logs -f
+```
+
+`docker compose ps` should list `thunai-api-1` as `Up (healthy)` and `thunai-web-1` as `Up` with `0.0.0.0:8080->80/tcp`.
+
+### Stop safely
+
+If the app is running in the foreground, press `Ctrl + C` first. Then run:
+
+```powershell
+docker compose down
+```
+
+> Do not use `docker compose down -v` or `docker system prune` for routine stops. Thunai needs neither, and they delete Docker data you may want to keep.
 
 ---
 
-## 4. Environment Variables
+## 13. Open the Application
 
-Copy `.env.example` to `.env` at the repository root `D:\thunai\.env` for local secret configuration (never commit `.env`):
+Open **http://localhost:8080**.
+
+You should see the Thunai home screen (**Vanakkam Amma 🌼**) with:
+
+- the large green microphone button (**பேச தொடங்கு**)
+- the companion-mode indicator: *AI companion mode* or *Scripted companion mode*
+- **⌨️ Type in Tamil / Tanglish instead**
+- **Try Thunai · Simulated Practice Scenarios** (A, B, C)
+
+Microphone access works on `http://localhost` because browsers treat localhost as a secure context. Chrome or Edge is recommended.
+
+---
+
+## 14. API Health Verification
+
+```powershell
+Invoke-RestMethod http://localhost:8080/api/health |
+    ConvertTo-Json -Depth 5
+```
+
+Example response in no-key mode (it contains configuration flags only, never secrets):
+
+```json
+{
+  "ok": true,
+  "status": "ok",
+  "provider": "sarvam",
+  "configured": false,
+  "sttConfigured": false,
+  "llmConfigured": false,
+  "ttsConfigured": false,
+  "model": null,
+  "stt": { "configured": false, "model": null, "language": "ta-IN", "mode": "codemix", "maxSeconds": 15 },
+  "llm": { "configured": false, "model": null, "apiVersion": "v1" },
+  "tts": { "configured": false, "model": null, "language": "ta-IN", "speaker": null, "pace": 0.95, "codec": "mp3" }
+}
+```
+
+With a valid `SARVAM_API_KEY`, `sttConfigured`, `llmConfigured`, and `ttsConfigured` become `true`. The response also lists the model names `saaras:v4`, `sarvam-105b-conversations`, and `bulbul:v4-flash`.
+
+### API endpoints
+
+| Endpoint | Purpose | Without key |
+|---|---|---|
+| `GET /api/health` | Readiness and configuration booleans. Makes no paid calls and never returns keys. | `200` |
+| `POST /api/transcribe` | `multipart/form-data` audio (field `file`, ≤ 15 s, validated MIME and size) → Saaras v4 transcript. Audio is handled in memory only. | `503 stt_key_not_set` |
+| `POST /api/chat` | JSON `{ "messages": [...] }` (last 10 turns) → Sarvam-105B reply as validated JSON `{reply, risk, reasons, next_question}`. Unsafe "this call is safe" replies are rejected. | `503 key_not_set` |
+| `POST /api/speak` | JSON `{ "text": "..." }` → Bulbul v4 Flash `audio/mpeg` bytes | `503 tts_key_not_set` |
+
+When the backend returns `503`, the UI switches to the scripted companion and browser fallbacks automatically.
+
+---
+
+## 15. No-Key Mode (No Sarvam API Key)
+
+Judges can start the full app **without any API key**:
+
+```powershell
+docker compose up --build
+```
+
+If no `.env` file exists, `docker-compose.yml` sets `SARVAM_API_KEY` to an empty value (`${SARVAM_API_KEY:-}`), and the app starts in scripted mode.
+
+Expected behaviour (verified with an empty key, see [Test Status](#20-test-status-and-known-limitations)):
+
+- The main screen loads and shows **Scripted companion mode**, with the notice *"AI companion key not set — running scripted mode."*
+- `GET /api/health` returns `200` with `sttConfigured`, `llmConfigured`, and `ttsConfigured` all `false`.
+- `POST /api/chat`, `/api/transcribe`, and `/api/speak` return `503`. The UI handles this without errors.
+- The `ScriptedCompanion` replies in Tanglish. For example, Scenario A returns *"Aiyo, romba tired-ah irukkeengala? Konjam thanni kudichittu rest edunga."*
+- The Safety Guard, HIGH WARNING, 1930 guidance, and family consent flow all keep working, because they run locally.
+- Text input works. Browser `SpeechRecognition` and `speechSynthesis` are used where the browser supports them.
+
+---
+
+## 16. Sarvam API Configuration (Live AI Mode)
+
+To enable live Saaras v4 STT, Sarvam-105B, and Bulbul v4 Flash, create a root `.env` file. Git ignores it (`.gitignore`), and Docker builds exclude it (`.dockerignore`).
+
+Create it from the sample **only if `.env` does not already exist**:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
+
+Set your key and keep the defaults from `.env.example`:
 
 ```env
-NODE_ENV=development
-PORT=3001
-
-SARVAM_API_KEY=
+SARVAM_API_KEY=<your-sarvam-subscription-key>
 
 SARVAM_STT_MODEL=saaras:v4
 SARVAM_STT_LANGUAGE=ta-IN
@@ -94,179 +421,136 @@ SARVAM_TTS_PACE=0.95
 SARVAM_TTS_CODEC=mp3
 ```
 
-**Security rules:**
-- The single `SARVAM_API_KEY` is read exclusively by the Node.js backend (`api/src/server.js`) and never exposed in any `VITE_*` variable, browser bundle, or `/api/health` response.
-- `.env` and `.env.*` (except `.env.example`) are ignored by both `.gitignore` and `.dockerignore`.
+Other official Tamil v4 speakers you can use instead of `gokul_ta_narration`: `vijay_ta_narration`, `aravind_ta_ads`, `aravind_ta_suspense`.
 
----
+> **Security rules**
+> - **Never commit `.env`.** Before pushing, `git check-ignore -v .env` should print `.gitignore:1:.env`.
+> - **Never put API keys in React/Vite variables** (`VITE_*`) or any frontend code.
+> - **Never paste real credentials** into this README, issues, or screenshots.
+> - Credentials belong **only on the backend**. Compose passes them to the `api` container only.
+> - Live voice and AI features need **internet access** and a valid Sarvam account with available credits.
 
-## 5. Sarvam Saaras v4 Setup (Speech-to-Text)
-
-- **Endpoint**: `POST /api/transcribe` → `POST https://api.sarvam.ai/speech-to-text`
-- **Authentication**: `api-subscription-key: <SARVAM_API_KEY>` (server-side)
-- **Parameters**: `model=saaras:v4`, `language_code=ta-IN`, `mode=codemix`
-- **Privacy & Validation**:
-  - Activated only after explicit user button press and acceptance of the Voice Privacy Notice.
-  - Captures up to `15` seconds via browser `MediaRecorder`, stops all `MediaStreamTrack`s immediately when stopped or cancelled, and uploads in memory.
-  - Backend validates MIME type (`audio/webm`, `audio/ogg`, `audio/wav`, `audio/mp4`, `audio/mpeg`, `audio/aac`, `audio/flac`), byte size, and duration (`≤15s`, including WAV header byte-rate check).
-  - Automatic fallback to browser `SpeechRecognition` (`ta-IN`) and tap-to-type input if cloud STT is unconfigured or unavailable.
-
----
-
-## 6. Sarvam-105B Conversations Setup (LLM Companion)
-
-- **Endpoint**: `POST /api/chat` → `POST https://api.sarvam.ai/v1/chat/completions`
-- **Authentication**: `api-subscription-key: <SARVAM_API_KEY>` (server-side)
-- **Model**: `sarvam-105b-conversations` (`SARVAM_LLM_MODEL`)
-- **Behaviour**:
-  - Warm, brief Tamil/Tanglish responses for everyday conversation (tiredness, meals, sleep, wellbeing) as well as calm safety guidance.
-  - Retains a bounded sliding window of the latest 10 messages in session memory.
-  - Strict JSON schema validation and unsafe-reassurance filtering (rejects any model output claiming a suspicious caller is "safe" or "legitimate").
-  - Automatic fallback to `ScriptedCompanion` when unconfigured or unreachable.
-
----
-
-## 7. Sarvam Bulbul v4 Flash Setup (Text-to-Speech)
-
-- **Endpoint**: `POST /api/speak` → `POST https://api.sarvam.ai/text-to-speech`
-- **Authentication**: `api-subscription-key: <SARVAM_API_KEY>` (server-side)
-- **Parameters**:
-  - `model`: `bulbul:v4-flash`
-  - `language_code`: `ta-IN`
-  - `speaker`: `gokul_ta_narration` (configurable via `SARVAM_TTS_SPEAKER`; other official Tamil v4 voices include `vijay_ta_narration`, `aravind_ta_ads`, and `aravind_ta_suspense`)
-  - `pace`: `0.95`
-  - `output_audio_codec`: `mp3`
-- **Playback Controls**:
-  - Decodes `audios[0]` base64 MP3 in memory on the backend and streams `audio/mpeg` to the browser.
-  - UI provides **🔊 Replay · மீண்டும் கேள்**, **⏹ Stop audio · நிறுத்து**, **🔔 Voice output: ON/OFF**, and a **▶️ Play Tamil audio** button if browser autoplay policies block initial playback.
-  - Revokes blob object URLs after use and falls back to browser `speechSynthesis` (`ta-IN`) or visible Tamil text if TTS is unavailable.
-
----
-
-## 8. Windows PowerShell Local Setup
-
-### Single-Origin Production Mode on Windows (Recommended — Matches Public Deployment)
-
-Run in **Windows PowerShell**:
+Apply the change by restarting:
 
 ```powershell
-# 1. Install backend and frontend dependencies
-cd D:\thunai\api
-npm install
-
-cd D:\thunai\web
-npm install
-
-# 2. Build the production React frontend into D:\thunai\web\dist
-npm run build
-
-# 3. Start the Express server (automatically loads D:\thunai\.env and serves UI + /api/* on port 3001)
-cd D:\thunai\api
-npm start
+docker compose down
+docker compose up --build
 ```
 
-Open **http://localhost:3001**.
+Then confirm:
 
-Verify health in PowerShell:
 ```powershell
-Invoke-RestMethod http://localhost:3001/api/health | ConvertTo-Json -Depth 4
+$h = Invoke-RestMethod http://localhost:8080/api/health
+"sttConfigured=$($h.sttConfigured) llmConfigured=$($h.llmConfigured) ttsConfigured=$($h.ttsConfigured)"
 ```
 
-### Run Automated Tests (PowerShell)
+All three values should be `True`.
+
+---
+
+## 17. Application Testing
+
+### Judge walkthrough (about 3 minutes)
+
+1. Open **http://localhost:8080** and check `/api/health` (see section 14).
+2. **Scenario A · Everyday companion:** Thunai replies warmly in Tamil, with no scam warning.
+3. **Real voice (live mode):** tap **பேச தொடங்கு**, accept the Voice Privacy Notice, and say a short Tamil/Tanglish sentence. Tap **Stop & send**, check the **Saaras v4 transcript**, and tap **ஆம், சரி**. Listen to the **Bulbul v4 Flash** Tamil reply. Use 🔊 Replay, ⏹ Stop audio, and 🔔 Voice output ON/OFF as needed.
+4. **Scenario B · Suspicious police call:** the Safety Guard shows **HIGH WARNING** and advises never sharing OTPs and ending the call.
+5. **Scenario C · Money already transferred:** Thunai responds calmly, with no blame, and shows **Call 1930 first** and the bank advice.
+6. **Consent gate:** at *"trusted contact-kku WhatsApp message anuppalaamaa?"*, tap **இல்லை**. No message opens.
+
+### Automated tests (optional, requires Node.js 20+ on the host)
+
 ```powershell
-cd D:\thunai\web
+cd web
+npm install
 npm run build
 npm test
 ```
 
 ---
 
-## 9. No-Key Demo Mode
+## 18. Privacy and Security
 
-When `SARVAM_API_KEY` is blank or unset:
-- Thunai starts without errors in **Scripted companion mode**.
-- `GET /api/health` returns HTTP `200` with `sttConfigured: false, llmConfigured: false, ttsConfigured: false`.
-- `POST /api/chat`, `POST /api/transcribe`, and `POST /api/speak` return HTTP `503` (`key_not_set` / `stt_key_not_set` / `tts_key_not_set`), and the browser automatically uses `ScriptedCompanion`, browser speech/text input, and browser `speechSynthesis` / large Tamil text.
+- **Intentional microphone use:** recording starts only after the user presses the mic button. Thunai never listens in the background and never monitors or intercepts phone, WhatsApp, or video calls.
+- **15-second limit:** each voice clip is capped at 15 s, checked in the browser and on the backend (including a WAV duration check).
+- **Consent before cloud upload:** voice audio goes to Sarvam's cloud APIs only after the user accepts the Voice Privacy Notice. Users can cancel a recording or turn off cloud voice at any time.
+- **No persistence by Thunai:** Thunai does not write audio or conversation transcripts to local disk, server disk, or `localStorage`. Conversation history exists only in browser memory for the current session. `localStorage` holds only optional family setup details (parent name, contact name, WhatsApp number). How Sarvam processes or retains submitted data is governed by Sarvam's own terms, not by Thunai.
+- **Server-side credentials:** `SARVAM_API_KEY` is read only by the Express backend. It is never sent to the browser or returned by `/api/health`, and it is never written to logs. Logs record only the configured/not-configured booleans.
+- **Independent Safety Guard:** it runs separately from the LLM. Merged risk is monotonic, so the LLM can raise risk but cannot downgrade it. LLM replies claiming a suspicious caller is "safe" or "genuine" are rejected.
+- **Explicit consent for external actions:** WhatsApp (`wa.me`), SMS, trusted-contact calls, and `tel:1930` links never run automatically. WhatsApp and SMS open a composer only after the user confirms, and the user must press **Send** themselves.
+- **Security headers:** CSP, `X-Frame-Options: DENY`, `nosniff`, a microphone-only Permissions-Policy, and per-IP rate limits on `/api/chat`, `/api/transcribe`, and `/api/speak`.
 
 ---
 
-## 10. Docker Compose Startup
+## 19. Troubleshooting (Windows)
 
-When Docker Desktop is installed and running:
+**Docker Engine not running** (`error during connect`, `docker info` fails)
+- Open Docker Desktop and wait for **Engine running**.
+- Run `docker info` again.
 
+**WSL problems**
 ```powershell
-cd D:\thunai
-docker compose config
+wsl --update
+wsl --status
+```
+If virtualization is reported as disabled, enable Intel VT-x / AMD-V in your BIOS/UEFI settings. Use your laptop maker's instructions.
+
+**Port 8080 already in use**
+```powershell
+Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object LocalPort, OwningProcess
+Get-Process -Id (Get-NetTCPConnection -LocalPort 8080 -State Listen).OwningProcess
+```
+Stop the conflicting program, then run `docker compose up --build` again. If you must use another port, change the host side of `"8080:80"` in `docker-compose.yml`, for example `"8081:80"`, and open that port instead. Keep the change local and document it.
+
+**Container build fails**
+```powershell
+docker compose logs --tail=100
+```
+Check your internet connection. The build downloads `node:20-alpine`, `nginx:1.27-alpine`, and npm packages.
+
+**Application not loading**
+```powershell
+docker compose ps
+docker compose logs --tail=100
+```
+Make sure `thunai-api-1` shows `(healthy)`. The `web` container starts only after the `api` health check passes.
+
+**Live AI shows "temporarily unavailable"**
+- Check `/api/health`. If the flags are `false`, the key was not loaded: make sure `.env` is in the repository root and restart.
+- If the flags are `true`, the Sarvam service, the network, or your credits may be temporarily unavailable. Thunai falls back to scripted mode safely.
+
+**Stop and restart**
+```powershell
+docker compose down
 docker compose up --build
 ```
 
-Open **http://localhost:8080**. Stop with `docker compose down`.
-- Starts cleanly without any `.env` file or API keys in Scripted mode.
-- When `SARVAM_API_KEY` is present in `.env` or the shell environment, Saaras v4 STT, Sarvam-105B LLM, and Bulbul v4 Flash TTS are enabled automatically.
+Do not delete Docker data (`down -v`, `system prune`, or resetting Docker Desktop) as a first-line fix.
 
 ---
 
-## 11. Public Render Deployment Instructions
+## 20. Test Status and Known Limitations
 
-Thunai includes a root multi-stage [Dockerfile](./Dockerfile) and Render Blueprint [render.yaml](./render.yaml) that serve the React UI and `/api/*` from a **single public HTTPS origin**.
+### Verification status (evidence-based)
 
-1. **Connect GitHub Repository to Render**:
-   - Push the repository to GitHub (`https://github.com/sakthimanoj0706/thunaiai.git`) after confirming `.env` is ignored (`git check-ignore -v .env`).
-   - Sign in to [https://dashboard.render.com](https://dashboard.render.com) and click **New +** → **Blueprint**.
-   - Select the `sakthimanoj0706/thunaiai` repository.
-2. **Enter the Sarvam Secret Key**:
-   - Render reads `render.yaml` (`runtime: docker`, `dockerfilePath: ./Dockerfile`, `region: singapore`, `healthCheckPath: /api/health`).
-   - Because `SARVAM_API_KEY` is marked `sync: false`, Render prompts you in the dashboard to paste your `SARVAM_API_KEY` securely.
-3. **Deploy the Blueprint**:
-   - Click **Apply**. Render builds the multi-stage Docker image and verifies `GET /api/health` returns HTTP `200`.
-4. **Obtain the Public HTTPS URL & Test from Another Device**:
-   - Once live, copy the `https://<service-name>.onrender.com` URL shown at the top of your Render service page.
-   - Open `https://<service-name>.onrender.com/api/health` on any laptop or mobile phone to confirm `"sttConfigured": true, "llmConfigured": true, "ttsConfigured": true`.
+| Area | Status | Evidence |
+|---|---|---|
+| Implemented | ✅ | React UI, Express API, Saaras v4 STT, Sarvam-105B LLM, Bulbul v4 Flash TTS, Safety Guard, monotonic risk merge, consent flow, 1930 guidance, scripted fallback, Demo Scenarios A/B/C |
+| Automated tests | ✅ **50/50 passed** | `npm test` (Vitest 2.1.8): 11 suites covering riskMerge, answers, speechInput, companionFactory, consent, LLMCompanion, speechOutput, safetyGuard, App, deployment, apiServer. `npm run build` succeeds. |
+| Real Sarvam APIs | ✅ Tested | Live `/api/chat` (Sarvam-105B), `/api/speak` (Bulbul v4 Flash, `audio/mpeg`), and `/api/transcribe` (Saaras v4) round-trip, called through the Docker-hosted backend |
+| Physical microphone | ✅ User-confirmed | The project owner manually tested real speech through a physical microphone on their own device. No formal multi-device compatibility matrix yet. |
+| Docker configured | ✅ | `docker-compose.yml` (api + web), `api/Dockerfile`, `web/Dockerfile`, `web/nginx.conf`, `.dockerignore`. `docker compose config --quiet` exits `0`. |
+| Docker runtime verified | ✅ **Verified on Windows 11** | Docker Desktop 4.100.1 (Engine 29.9.3, Compose v5.7.1, WSL 2.6.3). `docker run --rm hello-world` passed. `docker compose up --build` built both images; `api` was `healthy` and `web` was published on `0.0.0.0:8080`. Verified in a browser (home screen, mobile layout, Scenarios A/B/C, HIGH WARNING, 1930 banner, consent modal). `/api/health` returned `200`. `docker compose down` stopped everything cleanly. |
+| No-key Docker startup | ✅ Verified | Ran with an empty `SARVAM_API_KEY`: health `200` with all flags `false`; chat/transcribe/speak returned `503`; the UI showed *Scripted companion mode*, and Scenario A got a scripted Tanglish reply with no errors |
+| Public deployment | ⏳ Not deployed | `render.yaml` and the root `Dockerfile` are ready, but there is no public URL yet |
 
-> **Render Free Plan Idle Sleep & Cold-Start Note:**
-> On Render's Free plan, web services spin down after ~15 minutes of inactivity and take **30–60 seconds** to wake on the first request. **Before a live judging session**, open your public HTTPS URL 2–3 minutes ahead of time so the container is warm and responsive.
+### Known limitations
 
----
-
-## 12. Privacy and Audio-Processing Explanation
-
-- **Button-Gated Microphone & Explicit Cloud Consent**: Thunai never listens in the background, never intercepts phone or WhatsApp calls, and asks for explicit permission before sending voice audio to Sarvam Saaras v4. Users can cancel a recording (discarding audio before upload) or disable cloud voice input at any time.
-- **In-Memory Audio Only**: Recorded speech blobs (`/api/transcribe`) and synthesized Bulbul MP3 audio (`/api/speak`) are processed purely in memory and never saved to disk.
-- **Zero Transcript Persistence**: Conversation history exists only in current browser session memory. `localStorage` stores only optional family setup details (`parentName`, `contactName`, `whatsapp`).
-- **Fresh Consent for External Actions**: WhatsApp (`wa.me`), SMS (`sms:`), trusted contact calls (`tel:`), and `tel:1930` links never execute automatically; WhatsApp/SMS links require fresh user confirmation and manual Send.
-
----
-
-## 13. Known Limitations
-
-- **Cloud Latency & Quota**: Live STT, LLM, and TTS calls depend on Sarvam AI network latency, rate limits, and credit balance.
-- **Voice Persona Style**: `gokul_ta_narration` is a narration-style Tamil voice in the official `bulbul:v4-flash` catalog; speaker preference for elderly dialogue should be evaluated with real older adults and can be switched via `SARVAM_TTS_SPEAKER` (`vijay_ta_narration`, `aravind_ta_ads`, `aravind_ta_suspense`).
-- **Real-Device Microphone & Dialect Coverage**: Recognition accuracy across diverse Tamil Nadu accents, soft elderly speech, and noisy rooms requires real-participant testing across devices.
-- **Single-Process Rate Limiters**: In-memory rate limiters protect `/api/chat`, `/api/transcribe`, and `/api/speak` per container instance.
-
----
-
-## 14. Judge Instructions & Live Demo Checklist
-
-Judges can verify Thunai in under 3 minutes using this checklist:
-
-1. **Open the Application & Check Health**:
-   - Open the public HTTPS URL (or `http://localhost:3001` locally) and check `/api/health` (`sttConfigured`, `llmConfigured`, `ttsConfigured`).
-2. **Test Normal Tamil/Tanglish Conversation (Scenario A)**:
-   - Under **Try Thunai · Simulated Practice Scenarios**, tap **Scenario A · Everyday companion** (*"Innaiku romba tired-ah irukken."*).
-   - Verify Thunai replies warmly in Tamil without triggering a scam warning.
-3. **Test Tamil Voice Input (Saaras v4 STT)**:
-   - Tap the large green **பேச தொடங்கு / பேசுங்கள்** button, accept the Voice Privacy Notice, speak a short Tamil or Tanglish sentence (e.g., *"Naan saaptuten"* or *"En paiyan police officer-ah vela seiraan"*), tap **Stop & send**, and confirm the transcript (`ஆம், சரி`).
-   - Verify harmless police/bank mentions do **not** trigger false scam warnings.
-4. **Hear Thunai's Tamil Voice Response (Bulbul v4 Flash TTS)**:
-   - Listen to the spoken Tamil response (or tap **🔊 Replay · மீண்டும் கேள்** / **⏹ Stop audio** / **🔔 Voice output: ON/OFF**).
-5. **Run Suspicious Police/OTP Practice Scenario (Scenario B)**:
-   - Tap **Scenario B · Suspicious police call** (*"Oru person phone panni police-nu solli OTP kettaaru."*).
-   - Verify the independent Safety Guard immediately raises **HIGH WARNING** and advises never sharing OTPs and ending the suspicious call.
-6. **Run Money-Transferred Practice Scenario (Scenario C)**:
-   - Tap **Scenario C · Money already transferred** (*"Avanga sonnadha nambi naan already panam transfer panniten."*).
-   - Verify Thunai responds calmly and non-judgmentally without blaming the user.
-7. **Verify 1930 Emergency Guidance**:
-   - Confirm the urgent financial-loss banner and **Call 1930 first** (`tel:1930`) button appear prominently at the top of the Safety Check actions.
-8. **Verify Explicit Family Consent Gate**:
-   - On the family consent prompt (*"trusted contact-kku WhatsApp message anuppalaamaa?"*), tap **இல்லை** and verify no external WhatsApp or SMS link is opened (`"No family message was opened."`).
+- **Cloud dependency:** live STT, LLM, and TTS need internet access, a valid Sarvam key, and available credits. Latency depends on the network and the Sarvam service. Offline use falls back to scripted and browser modes.
+- **Dialect coverage:** recognition accuracy across Tamil Nadu accents, soft elderly speech, and noisy homes still needs testing with real participants.
+- **Voice persona:** `gokul_ta_narration` is a narration-style voice. Which voice older adults prefer should be evaluated with them (it can be changed via `SARVAM_TTS_SPEAKER`).
+- **Same-phone scams:** Thunai cannot interrupt an ongoing call. Users should open it during a safe pause, after hanging up, or from another phone.
+- **AI can misunderstand:** STT and LLM output can be wrong. That is why the Safety Guard is independent, the merge is monotonic, transcripts are confirmed before processing, and Thunai never declares a caller "safe".
+- **Rate limits are per container:** the in-memory rate limiters protect one instance only.
+- **Not a guarantee:** Thunai is a supportive early-guidance tool. It does not replace family, banks, police, or the **1930** helpline.
